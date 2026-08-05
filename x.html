@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Terminal Access</title>
+  <style>
+    body {
+      background-color: #0d1117;
+      color: #33ff33;
+      font-family: 'Courier New', Courier, monospace;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      overflow: hidden;
+    }
+    .crt {
+      width: 640px;
+      height: 480px;
+      background: #000500;
+      border: 12px solid #222;
+      border-radius: 20px;
+      box-shadow: 0 0 20px rgba(0, 255, 0, 0.2);
+      padding: 20px;
+      box-sizing: border-box;
+      position: relative;
+    }
+    .crt::after {
+      content: " ";
+      display: block;
+      position: absolute;
+      top: 0; left: 0; bottom: 0; right: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+      background-size: 100% 4px;
+      pointer-events: none;
+    }
+    #console {
+      white-space: pre-wrap;
+      font-size: 18px;
+      line-height: 1.4;
+      text-shadow: 0 0 5px #33ff33;
+    }
+    input {
+      background: transparent;
+      border: none;
+      color: #33ff33;
+      font-family: inherit;
+      font-size: 18px;
+      outline: none;
+      width: 200px;
+      text-shadow: 0 0 5px #33ff33;
+    }
+    .hidden { display: none; }
+    #logo {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100%;
+      background: white;
+      border-radius: 10px;
+    }
+    #logo img { width: 250px; }
+  </style>
+</head>
+<body>
+
+<div class="crt" id="terminal">
+  <div id="console"></div>
+  <div id="input-line" class="hidden">
+    <span id="prompt"></span><input type="text" id="userInput" autofocus>
+  </div>
+  <div id="logo" class="hidden">
+    <svg width="200" height="200" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="45" stroke="#007db8" stroke-width="8" fill="none" />
+      <text x="50%" y="58%" font-family="Arial" font-weight="bold" font-size="22" fill="#007db8" text-anchor="middle">DELL</text>
+    </svg>
+  </div>
+</div>
+
+<script>
+// Hashed target passwords (SHA-256)
+const ALLOWED_HASHES = [
+  "f18e69888df552a8dfddbbbcbc39031d87e07eb5bf3967bc3854eead92a95392", // 0046090
+  "7bf4954bd6ed16223126ec6b89694e43b1e32fb99732eb0498a964be735f0be1", // 0795675895
+  "b8bd35fb0a6d091005f1f31f90013db2d0010ed1f49646b9ec7ea7247a8c4c77", // 0788707807
+  "7cbef0f8ec0082f7e7f6e43f554ddcd9c1cb3aa88cfa8fb7a85df7c72f53d711", // 9493944752
+  "c000dfbfa416b9f47926715f5cbb819c9ba25c602bf415ecdf5cb8fb28c5a9dd", // saif_alwahsh
+  "600329c362dd06ea9bc042bc68df21ef69c3a2f3f98017c6b758eb1bd2bd0ee4", // suhilkiwan
+  "d6b5e09fbb6dcbc279cf441e8c9c05ffea49a1d13ba5dc4a5b4c0290e294ba7a", // mohd_hammad
+  "5fae9d40b7b3e0202dc80504e9c7ea019a1db697262294cf06fef8b8bf804d9e", // osama88
+  "56f6a27e7fdf13fa2a74c72ecdc4b7b32a249ed2702aef18ea5286576b92a407", // trobsh
+  "0ebc7df31589c313a23a31e8ea3e80f2d7bf3bd105b410fb5cfc2f0fefcb61ec", // renad
+  "faec53ebf10d0617ef1e5d7adfcbc64ef30fbcbc71fb0289f81bd670d8591a27", // ruddy
+  "1db9498a44b1c2b5bc7c0f1624cfa9e3557e937d578dfb91dbf8bc9cf015f50f", // fulla_baker
+  "7df3492ed697086d498188172ecda0ff001509fa65fb4f9e0e56133a8a9bc6df", // 1.618
+  "237f402f06a1a1dbf77c38096f9a56c0738a069a53164a2732924183a628be98"  // pi
+];
+
+const consoleDiv = document.getElementById('console');
+const inputLine = document.getElementById('input-line');
+const promptSpan = document.getElementById('prompt');
+const userInput = document.getElementById('userInput');
+const logoDiv = document.getElementById('logo');
+
+let currentState = 'START';
+
+// Web Audio API for Retro Synth Beats
+let audioCtx = null;
+function playMatrixMusic() {
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  let noteIndex = 0;
+  const notes = [110, 130.81, 146.83, 164.81, 130.81, 110, 98];
+  
+  setInterval(() => {
+    if(!audioCtx) return;
+    let osc = audioCtx.createOscillator();
+    let gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.value = notes[noteIndex % notes.length];
+    gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.2);
+    noteIndex++;
+  }, 180);
+}
+
+// Text Typing Animation
+async function typeText(text, delay = 40) {
+  for (let char of text) {
+    consoleDiv.innerHTML += char;
+    await new Promise(r => setTimeout(r, delay));
+  }
+  consoleDiv.innerHTML += "\n";
+}
+
+// SHA-256 Utility
+async function sha256(message) {
+  const msgBuffer = new TextEncoder().encode(message.trim());
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Main Flow Sequence
+async function startApp() {
+  await typeText("Mission accomplished**********", 30);
+  await typeText("Target Normalized...", 30);
+  
+  promptSpan.innerText = "Do you want to continue ? (Y/N) ";
+  inputLine.classList.remove('hidden');
+  userInput.focus();
+  currentState = 'WAIT_YN';
+}
+
+userInput.addEventListener('keydown', async (e) => {
+  if (e.key === 'Enter') {
+    const val = userInput.value.trim();
+    userInput.value = '';
+
+    if (currentState === 'WAIT_YN') {
+      consoleDiv.innerHTML += `Do you want to continue ? (Y/N) ${val}\n`;
+      inputLine.classList.add('hidden');
+      
+      if (val.toUpperCase() === 'Y') {
+        playMatrixMusic();
+        promptSpan.innerText = "Enter your iD No. ";
+        inputLine.classList.remove('hidden');
+        userInput.focus();
+        currentState = 'WAIT_ID';
+      } else {
+        await typeText("\nSystem Shutdown...", 50);
+      }
+    } 
+    else if (currentState === 'WAIT_ID') {
+      consoleDiv.innerHTML += `Enter your iD No. ${val}\n`;
+      inputLine.classList.add('hidden');
+      
+      const hash = await sha256(val);
+      if (ALLOWED_HASHES.includes(hash)) {
+        await typeText("\nAssigning Targets. ( 1% )", 30);
+        await typeText("Targeting Complete...", 30);
+        await new Promise(r => setTimeout(r, 800));
+        
+        consoleDiv.classList.add('hidden');
+        logoDiv.classList.remove('hidden');
+      } else {
+        await typeText("\n[ACCESS DENIED] - Unauthorized ID.", 30);
+        await typeText("System Shutdown...", 50);
+        if (audioCtx) audioCtx.close();
+      }
+    }
+  }
+});
+
+// Start application on load
+window.onload = startApp;
+</script>
+</body>
+</html>
